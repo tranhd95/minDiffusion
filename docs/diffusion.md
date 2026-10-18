@@ -143,15 +143,15 @@ A larger s follows the text more closely and gives less variety. The data can st
 
 ## 6. Decisions for stage 1
 
-| decision | suggestion | note |
+| decision | first run | note |
 |---|---|---|
-| data | Pokémon official artwork from PokeAPI (1025 images), transparent background made white, 64×64, random horizontal flips | small: the model will partly memorize; 32×32 trains about 4 times faster |
+| data | Pokémon Diamond/Pearl sprites from the PokeAPI sprites repo (493 images, 80×80 pixel art), transparent background made white | small: the model will partly memorize |
 | T and schedule | 1000 steps, linear β from 0.0001 to 0.02 | cosine is a one-line change |
 | target | the noise ε | as in DDPM |
-| U-Net | your segmentation U-Net with res blocks: base 64 to 128 channels, multipliers 1, 2, 2, 2, two res blocks for each level, no attention | DDPM adds attention at 16² |
-| t injection | add the t vector to the features of each res block | scale and shift later |
-| training | Adam, learning rate 2e-4, batch 64 to 128, dropout 0.1 | as in DDPM |
-| EMA | decay 0.9999 | sample with the EMA weights |
-| sampler | DDPM, 1000 steps; DDIM, 50 steps | the same trained network |
+| U-Net | your segmentation U-Net: at each level one block of (conv 3×3, BatchNorm, ReLU) two times; 64, 128, 128 and 128 channels at 80², 40², 20² and 10²; no attention | res blocks, GroupNorm and attention later |
+| t injection | add the t vector to the features of each block | scale and shift later |
+| training | Adam, learning rate 2e-4, batch 64, 20 000 steps | DDPM also uses dropout 0.1 |
+| weights for sampling | the trained weights | EMA (decay 0.9999) later |
+| sampler | DDPM, 1000 steps | DDIM (50 steps) later, with the same trained network |
 
 <p class="kicker">Bird picture: a Northern Cardinal from CUB-200-2011 (Wah et al. 2011), from the Hugging Face mirror bentrevett/caltech-ucsd-birds-200-2011, cropped to its box and resized to 64×64. The noise uses the DDPM linear schedule with a fixed seed.</p>

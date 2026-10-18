@@ -1,11 +1,14 @@
-# scraped images (copyrighted artwork: never commit)
+# scraped sprites (Nintendo/Game Freak artwork: never commit)
 data/
 # ev sources, friction log and the animated page (local only)
 docs/ev/
 # training outputs
-checkpoints/
+out/
 wandb/
 # python and notebooks
 __pycache__/
 *.pyc
+*.egg-info/
 .ipynb_checkpoints/
+# the Colab notebook (local only: upload it to Colab)
+colab.ipynb
