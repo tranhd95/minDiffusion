@@ -1,0 +1,11 @@
+# scraped images (copyrighted artwork: never commit)
+data/
+# ev sources, friction log and the animated page (local only)
+docs/ev/
+# training outputs
+checkpoints/
+wandb/
+# python and notebooks
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
