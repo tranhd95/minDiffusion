@@ -5,10 +5,12 @@ docs/ev/
 # training outputs
 out/
 wandb/
+# downloaded runs and notes for the reports (local only)
+work/
 # python and notebooks
 __pycache__/
 *.pyc
 *.egg-info/
 .ipynb_checkpoints/
-# the Colab notebook (local only: upload it to Colab)
-colab.ipynb
+# the Colab notebooks (local only: upload them to Colab)
+notebooks/

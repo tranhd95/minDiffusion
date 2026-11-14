@@ -21,13 +21,14 @@ def timestep_embedding(t, dim):
 
 
 class Block(nn.Module):
-    """ (conv 3x3, BatchNorm, ReLU) two times, as in a segmentation U-Net; the t vector is added in between """
+    """ (conv 3x3, GroupNorm, ReLU) two times; the t vector is added in between. GroupNorm, not BatchNorm:
+    it normalizes each image by itself, so sampling computes the same function as training """
 
     def __init__(self, cin, cout, t_dim):
         super().__init__()
-        self.conv1 = nn.Sequential(nn.Conv2d(cin, cout, 3, padding=1), nn.BatchNorm2d(cout), nn.ReLU())
+        self.conv1 = nn.Sequential(nn.Conv2d(cin, cout, 3, padding=1), nn.GroupNorm(32, cout), nn.ReLU())
         self.t_proj = nn.Linear(t_dim, cout)
-        self.conv2 = nn.Sequential(nn.Conv2d(cout, cout, 3, padding=1), nn.BatchNorm2d(cout), nn.ReLU())
+        self.conv2 = nn.Sequential(nn.Conv2d(cout, cout, 3, padding=1), nn.GroupNorm(32, cout), nn.ReLU())
 
     def forward(self, x, t_vec):
         h = self.conv1(x) + self.t_proj(t_vec)[:, :, None, None]  # one value for each channel

@@ -148,7 +148,7 @@ A larger s follows the text more closely and gives less variety. The data can st
 | data | Pokémon Diamond/Pearl sprites from the PokeAPI sprites repo (493 images, 80×80 pixel art), transparent background made white | small: the model will partly memorize |
 | T and schedule | 1000 steps, linear β from 0.0001 to 0.02 | cosine is a one-line change |
 | target | the noise ε | as in DDPM |
-| U-Net | your segmentation U-Net: at each level one block of (conv 3×3, BatchNorm, ReLU) two times; 64, 128, 128 and 128 channels at 80², 40², 20² and 10²; no attention | res blocks, GroupNorm and attention later |
+| U-Net | your segmentation U-Net: at each level one block of (conv 3×3, GroupNorm, ReLU) two times; 64, 128, 128 and 128 channels at 80², 40², 20² and 10²; no attention | run 1 used BatchNorm: the samples drifted in colour and size; res blocks and attention later |
 | t injection | add the t vector to the features of each block | scale and shift later |
 | training | Adam, learning rate 2e-4, batch 64, 20 000 steps | DDPM also uses dropout 0.1 |
 | weights for sampling | the trained weights | EMA (decay 0.9999) later |
