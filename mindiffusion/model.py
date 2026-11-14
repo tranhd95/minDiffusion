@@ -1,7 +1,8 @@
 """
 A minimal DDPM (Ho et al. 2020), see docs/diffusion.md. The U-Net is a segmentation U-Net with three
 changes: the noise level t is a second input, the head is a linear conv to 3 channels (the noise has
-the shape of the image), and the loss is the MSE against the true noise.
+the shape of the image), and the loss is the MSE against the true noise. Its blocks are DDPM res blocks
+with GroupNorm (notebooks 01-03: BatchNorm made the samples drift, GroupNorm alone lost their colour).
 """
 import math
 
@@ -21,18 +22,19 @@ def timestep_embedding(t, dim):
 
 
 class Block(nn.Module):
-    """ (conv 3x3, GroupNorm, ReLU) two times; the t vector is added in between. GroupNorm, not BatchNorm:
-    it normalizes each image by itself, so sampling computes the same function as training """
+    """ a res block, as in DDPM: x + (GroupNorm, ReLU, conv 3x3) two times, the t vector added in between.
+    GroupNorm normalizes each image by itself; the residual path keeps what it removes (the colour of the image) """
 
     def __init__(self, cin, cout, t_dim):
         super().__init__()
-        self.conv1 = nn.Sequential(nn.Conv2d(cin, cout, 3, padding=1), nn.GroupNorm(32, cout), nn.ReLU())
+        self.conv1 = nn.Sequential(nn.GroupNorm(32, cin), nn.ReLU(), nn.Conv2d(cin, cout, 3, padding=1))
         self.t_proj = nn.Linear(t_dim, cout)
-        self.conv2 = nn.Sequential(nn.Conv2d(cout, cout, 3, padding=1), nn.GroupNorm(32, cout), nn.ReLU())
+        self.conv2 = nn.Sequential(nn.GroupNorm(32, cout), nn.ReLU(), nn.Conv2d(cout, cout, 3, padding=1))
+        self.skip = nn.Conv2d(cin, cout, 1) if cin != cout else nn.Identity()
 
     def forward(self, x, t_vec):
         h = self.conv1(x) + self.t_proj(t_vec)[:, :, None, None]  # one value for each channel
-        return self.conv2(h)
+        return self.skip(x) + self.conv2(h)
 
 
 class UNet(nn.Module):
@@ -44,7 +46,8 @@ class UNet(nn.Module):
         self.n_freq = c[0]
         t_dim = 4 * c[0]
         self.t_mlp = nn.Sequential(nn.Linear(c[0], t_dim), nn.ReLU())  # one t vector, shared by all blocks
-        self.inc = Block(3, c[0], t_dim)
+        self.stem = nn.Conv2d(3, c[0], 3, padding=1)  # GroupNorm needs more than 3 channels
+        self.inc = Block(c[0], c[0], t_dim)
         self.down = nn.ModuleList([Block(c[i], c[i + 1], t_dim) for i in range(len(c) - 1)])
         self.up = nn.ModuleList([nn.ConvTranspose2d(c[i + 1], c[i], 2, stride=2) for i in reversed(range(len(c) - 1))])
         self.dec = nn.ModuleList([Block(2 * c[i], c[i], t_dim) for i in reversed(range(len(c) - 1))])
@@ -52,7 +55,7 @@ class UNet(nn.Module):
 
     def forward(self, x, t):
         t_vec = self.t_mlp(timestep_embedding(t, self.n_freq))
-        h = self.inc(x, t_vec)
+        h = self.inc(self.stem(x), t_vec)
         skips = []
         for block in self.down:
             skips.append(h)
