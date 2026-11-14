@@ -1,9 +1,12 @@
 """
 Simple training loop, as in minGPT. Nothing here is specific to diffusion: the model returns its own loss.
+The trainer also keeps an EMA of the weights (an average over the last steps): sample from trainer.ema.module.
+The weights of one step have a small bias that changes from step to step, and 1000 sampling steps add it up.
 """
 from collections import defaultdict
 
 import torch
+from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 from torch.utils.data import DataLoader, RandomSampler
 
 from mindiffusion.utils import CfgNode as CN
@@ -17,6 +20,7 @@ class Trainer:
         C.max_iters = 20000
         C.batch_size = 64
         C.learning_rate = 2e-4
+        C.ema_decay = 0.999  # an average over about the last 1000 steps
         return C
 
     def __init__(self, config, model, train_dataset):
@@ -25,6 +29,7 @@ class Trainer:
         self.callbacks = defaultdict(list)
         self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.model = model.to(self.device)
+        self.ema = AveragedModel(self.model, multi_avg_fn=get_ema_multi_avg_fn(config.ema_decay))
         print("running on device", self.device)
 
     def add_callback(self, onevent, callback):
@@ -49,5 +54,6 @@ class Trainer:
             model.zero_grad(set_to_none=True)
             self.loss.backward()
             optimizer.step()
+            self.ema.update_parameters(model)
             self.iter_num += 1
             self.trigger_callbacks('on_batch_end')

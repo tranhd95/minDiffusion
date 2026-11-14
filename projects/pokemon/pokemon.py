@@ -51,13 +51,11 @@ if __name__ == '__main__':
     def batch_end_callback(trainer):
         wandb.log({'loss': trainer.loss.item()}, step=trainer.iter_num)
         if trainer.iter_num % 1000 == 0:
-            # show 16 samples and save the weights
-            model.eval()
-            x = model.sample(16)
-            model.train()
+            # show 16 samples from the EMA weights and save them
+            x = trainer.ema.module.sample(16)
             grid = make_grid((x.clamp(-1, 1) + 1) / 2, nrow=4)
             wandb.log({'samples': wandb.Image(to_pil_image(grid.cpu()))}, step=trainer.iter_num)
-            torch.save(model.state_dict(), os.path.join(config.system.work_dir, 'model.pt'))
+            torch.save(trainer.ema.module.state_dict(), os.path.join(config.system.work_dir, 'model.pt'))
 
     trainer.add_callback('on_batch_end', batch_end_callback)
     trainer.run()

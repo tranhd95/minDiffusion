@@ -148,10 +148,10 @@ A larger s follows the text more closely and gives less variety. The data can st
 | data | Pokémon Diamond/Pearl sprites from the PokeAPI sprites repo (493 images, 80×80 pixel art), transparent background made white | small: the model will partly memorize |
 | T and schedule | 1000 steps, linear β from 0.0001 to 0.02 | cosine is a one-line change |
 | target | the noise ε | as in DDPM |
-| U-Net | your segmentation U-Net with res blocks: at each level one block of x + (GroupNorm, ReLU, conv 3×3) two times; 64, 128, 128 and 128 channels at 80², 40², 20² and 10²; no attention | run 1 used plain (conv, BatchNorm, ReLU) blocks: the samples drifted in colour and size. Run 2 used GroupNorm without the residual path: each sample got a random colour. Attention later |
+| U-Net | your segmentation U-Net with res blocks: at each level one block of x + (GroupNorm, ReLU, conv 3×3) two times; 64, 128, 128 and 128 channels at 80², 40², 20² and 10²; no attention | run 1 used plain (conv, BatchNorm, ReLU) blocks. Run 2 used GroupNorm without the residual path: each sample got a random colour. Attention later |
 | t injection | add the t vector to the features of each block | scale and shift later |
 | training | Adam, learning rate 2e-4, batch 64, 20 000 steps | DDPM also uses dropout 0.1 |
-| weights for sampling | the trained weights | EMA (decay 0.9999) later |
+| weights for sampling | an EMA of the trained weights, decay 0.999 | runs 1 and 3 sampled from the trained weights: all samples of one checkpoint had the same colour and size, and the next checkpoint had a different one. DDPM uses decay 0.9999, for 800 000 steps |
 | sampler | DDPM, 1000 steps | DDIM (50 steps) later, with the same trained network |
 
 <p class="kicker">Bird picture: a Northern Cardinal from CUB-200-2011 (Wah et al. 2011), from the Hugging Face mirror bentrevett/caltech-ucsd-birds-200-2011, cropped to its box and resized to 64×64. The noise uses the DDPM linear schedule with a fixed seed.</p>

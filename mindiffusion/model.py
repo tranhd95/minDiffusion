@@ -2,7 +2,7 @@
 A minimal DDPM (Ho et al. 2020), see docs/diffusion.md. The U-Net is a segmentation U-Net with three
 changes: the noise level t is a second input, the head is a linear conv to 3 channels (the noise has
 the shape of the image), and the loss is the MSE against the true noise. Its blocks are DDPM res blocks
-with GroupNorm (notebooks 01-03: BatchNorm made the samples drift, GroupNorm alone lost their colour).
+with GroupNorm (notebooks 01-03: GroupNorm treats each image by itself, the residual path keeps its colour).
 """
 import math
 
