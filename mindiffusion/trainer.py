@@ -50,8 +50,11 @@ class Trainer:
         model.train()
         self.iter_num = 0
         while self.iter_num < config.max_iters:
-            x0 = next(data_iter).to(self.device)
-            self.loss = model(x0)
+            batch = next(data_iter)
+            if isinstance(batch, (tuple, list)):
+                self.loss = model(*(t.to(self.device) for t in batch))
+            else:
+                self.loss = model(batch.to(self.device))
             model.zero_grad(set_to_none=True)
             self.loss.backward()
             optimizer.step()
