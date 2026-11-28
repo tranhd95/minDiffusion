@@ -30,6 +30,7 @@ class Trainer:
         self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.model = model.to(self.device)
         self.ema = AveragedModel(self.model, multi_avg_fn=get_ema_multi_avg_fn(config.ema_decay))
+        self.ema.eval()
         print("running on device", self.device)
 
     def add_callback(self, onevent, callback):

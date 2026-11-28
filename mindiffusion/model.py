@@ -2,7 +2,8 @@
 A minimal DDPM (Ho et al. 2020), see docs/diffusion.md. The U-Net is a segmentation U-Net with three
 changes: the noise level t is a second input, the head is a linear conv to 3 channels (the noise has
 the shape of the image), and the loss is the MSE against the true noise. Its blocks are DDPM res blocks
-with GroupNorm (notebooks 01-03: GroupNorm treats each image by itself, the residual path keeps its colour).
+with GroupNorm (notebooks 01-03: GroupNorm treats each image by itself, the residual path keeps its colour),
+plus self-attention at the coarse levels (notebook 05: global structure across the sprite).
 """
 import math
 
@@ -37,10 +38,31 @@ class Block(nn.Module):
         return self.skip(x) + self.conv2(h)
 
 
+class SelfAttention(nn.Module):
+    """ global self-attention over the H*W positions of a feature map, with a residual skip """
+
+    def __init__(self, channels, n_heads=4):
+        super().__init__()
+        self.n_heads = n_heads
+        self.norm = nn.GroupNorm(32, channels)
+        self.qkv = nn.Conv2d(channels, 3 * channels, 1)
+        self.proj = nn.Conv2d(channels, channels, 1)
+        nn.init.zeros_(self.proj.weight)
+        nn.init.zeros_(self.proj.bias)
+
+    def forward(self, x):
+        B, C, H, W = x.shape
+        qkv = self.qkv(self.norm(x)).view(B, 3, self.n_heads, C // self.n_heads, H * W)
+        q, k, v = qkv.permute(1, 0, 2, 4, 3)  # each: (B, n_heads, H*W, head_dim)
+        h = F.scaled_dot_product_attention(q, k, v)
+        h = h.transpose(2, 3).reshape(B, C, H, W)
+        return x + self.proj(h)
+
+
 class UNet(nn.Module):
     """ guesses the noise in xt; channels[i] is the width at the resolution img_size / 2**i """
 
-    def __init__(self, channels):
+    def __init__(self, channels, attn_levels=()):
         super().__init__()
         c = channels
         self.n_freq = c[0]
@@ -49,19 +71,23 @@ class UNet(nn.Module):
         self.stem = nn.Conv2d(3, c[0], 3, padding=1)  # GroupNorm needs more than 3 channels
         self.inc = Block(c[0], c[0], t_dim)
         self.down = nn.ModuleList([Block(c[i], c[i + 1], t_dim) for i in range(len(c) - 1)])
+        self.down_attn = nn.ModuleList([SelfAttention(c[i + 1]) if (i + 1) in attn_levels else nn.Identity()
+                                        for i in range(len(c) - 1)])
         self.up = nn.ModuleList([nn.ConvTranspose2d(c[i + 1], c[i], 2, stride=2) for i in reversed(range(len(c) - 1))])
         self.dec = nn.ModuleList([Block(2 * c[i], c[i], t_dim) for i in reversed(range(len(c) - 1))])
+        self.dec_attn = nn.ModuleList([SelfAttention(c[i]) if i in attn_levels else nn.Identity()
+                                       for i in reversed(range(len(c) - 1))])
         self.head = nn.Conv2d(c[0], 3, 1)  # linear: no sigmoid or softmax
 
     def forward(self, x, t):
         t_vec = self.t_mlp(timestep_embedding(t, self.n_freq))
         h = self.inc(self.stem(x), t_vec)
         skips = []
-        for block in self.down:
+        for block, attn in zip(self.down, self.down_attn):
             skips.append(h)
-            h = block(F.max_pool2d(h, 2), t_vec)
-        for up, block in zip(self.up, self.dec):
-            h = block(torch.cat([up(h), skips.pop()], dim=1), t_vec)
+            h = attn(block(F.max_pool2d(h, 2), t_vec))
+        for up, block, attn in zip(self.up, self.dec, self.dec_attn):
+            h = attn(block(torch.cat([up(h), skips.pop()], dim=1), t_vec))
         return self.head(h)
 
 
@@ -72,6 +98,7 @@ class DDPM(nn.Module):
     def get_default_config():
         C = CN()
         C.channels = (64, 128, 128, 128)  # at the full, 1/2, 1/4 and 1/8 resolution
+        C.attn_levels = (2, 3)  # self-attention at 1/4 and 1/8 resolution (20x20 and 10x10)
         C.T = 1000
         C.img_size = None  # set from the data
         return C
@@ -80,7 +107,7 @@ class DDPM(nn.Module):
         super().__init__()
         self.T = config.T
         self.img_size = config.img_size
-        self.unet = UNet(config.channels)
+        self.unet = UNet(config.channels, config.attn_levels)
         # linear schedule, indexed by t = 1 ... T; index 0 is the clean image
         beta = torch.cat([torch.zeros(1), torch.linspace(1e-4, 0.02, config.T)])
         self.register_buffer('beta', beta)
